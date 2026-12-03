@@ -15,7 +15,7 @@ struct SettingsView: View {
             GeneralSettingsView()
                 .environmentObject(appState)
                 .tabItem {
-                    Label("Général", systemImage: "gear")
+                    Label("Général", systemImage: "gearshape")
                 }
 
             AppearanceSettingsView()
@@ -59,61 +59,61 @@ struct UpdatesSettingsView: View {
         _automaticallyChecksForUpdates = State(initialValue: updater.automaticallyChecksForUpdates)
     }
 
+    private var versionText: String {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Inconnue"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        return "Version \(version) (\(build))"
+    }
+
     var body: some View {
         Form {
             Section {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack {
-                        Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
-                            .font(.system(size: 48))
-                            .foregroundColor(.blue)
-                            
-                        VStack(alignment: .leading) {
-                            Text("Mises à jour de ScreenAlert")
-                                .font(.headline)
-                            Text("Version actuelle : \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Inconnue") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"))")
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-                        }
-                        .padding(.leading, 8)
+                HStack(spacing: 12) {
+                    Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
+                        .font(.system(size: 36))
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(.tint)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("ScreenAlert")
+                            .font(.headline)
+                        Text(versionText)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
-                    .padding(.bottom, 8)
-                    
-                    Toggle("Vérifier automatiquement les mises à jour", isOn: $automaticallyChecksForUpdates)
-                        .onChange(of: automaticallyChecksForUpdates) { _, newValue in
-                            updater.automaticallyChecksForUpdates = newValue
-                        }
-                    
-                    Button("Vérifier maintenant...") {
+
+                    Spacer()
+
+                    Button("Vérifier maintenant…") {
                         updater.checkForUpdates()
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(!updaterViewModel.canCheckForUpdates)
                 }
-                .padding()
+
+                Toggle("Vérifier automatiquement les mises à jour", isOn: $automaticallyChecksForUpdates)
+                    .onChange(of: automaticallyChecksForUpdates) { _, newValue in
+                        updater.automaticallyChecksForUpdates = newValue
+                    }
             }
             
             Section {
-                VStack(alignment: .leading, spacing: 12) {
-                    Label("Permission de mise à jour", systemImage: "lock.shield")
-                        .font(.headline)
-                        
-                    Text("Si les mises à jour automatiques échouent, macOS bloque peut-être l'installation. Vous devez autoriser ScreenAlert à gérer les applications.")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        
-                    Button("Ouvrir les Réglages de Sécurité") {
+                LabeledContent {
+                    Button("Ouvrir les Réglages…") {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles") {
                             NSWorkspace.shared.open(url)
                         }
                     }
+                } label: {
+                    Label("Gestion des applications", systemImage: "lock.shield")
                 }
-                .padding()
+            } header: {
+                Text("Permission de mise à jour")
+            } footer: {
+                Text("Si les mises à jour automatiques échouent, macOS bloque peut-être l'installation. Vous devez autoriser ScreenAlert à gérer les applications.")
             }
         }
         .formStyle(.grouped)
-        .padding(20)
     }
 }
 
@@ -127,9 +127,9 @@ struct GeneralSettingsView: View {
 
     var body: some View {
         Form {
-            // Alert timing
+            // Alert timing & on/off
             Section {
-                Picker("Alerte avant l'événement :", selection: $appState.alertMinutesBefore) {
+                Picker("Alerte avant l'événement", selection: $appState.alertMinutesBefore) {
                     ForEach(alertOptions, id: \.self) { minutes in
                         if minutes == 0 {
                             Text("Pile à l'heure").tag(minutes)
@@ -139,22 +139,17 @@ struct GeneralSettingsView: View {
                     }
                 }
                 .pickerStyle(.menu)
-            }
 
-            // Alerts on/off
-            Section {
                 Toggle("Alertes activées", isOn: Binding(
                     get: { !appState.isPaused },
                     set: { appState.isPaused = !$0 }
                 ))
-
+            } footer: {
                 Text("Quand activé, une alerte plein écran s'affichera avant chaque événement.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
             }
 
             // Snooze durations
-            Section("Boutons de snooze") {
+            Section {
                 ForEach(availableSnoozeValues, id: \.self) { minutes in
                     Toggle(snoozeLabel(minutes: minutes), isOn: Binding(
                         get: { appState.snoozeDurations.contains(minutes) },
@@ -168,18 +163,18 @@ struct GeneralSettingsView: View {
                         }
                     ))
                 }
-
+            } header: {
+                Text("Boutons de snooze")
+            } footer: {
                 Text("Sélectionnez les durées de snooze affichées sur l'alerte.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
             }
 
             // Sound
-            Section("Son") {
+            Section {
                 Toggle("Jouer un son", isOn: $appState.alertSoundEnabled)
 
                 if appState.alertSoundEnabled {
-                    Picker("Son :", selection: $appState.alertSoundName) {
+                    Picker("Son", selection: $appState.alertSoundName) {
                         Text("Bip système").tag("")
                         ForEach(AppState.availableSounds, id: \.self) { name in
                             Text(name).tag(name)
@@ -190,54 +185,54 @@ struct GeneralSettingsView: View {
                     .pickerStyle(.menu)
 
                     if appState.alertSoundName == "__custom__" {
-                        HStack {
-                            if appState.customSoundPath.isEmpty {
-                                Text("Aucun fichier sélectionné")
-                                    .foregroundColor(.secondary)
-                                    .font(.caption)
-                            } else {
-                                Text(URL(fileURLWithPath: appState.customSoundPath).lastPathComponent)
-                                    .font(.caption)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                            }
-                            Spacer()
+                        LabeledContent {
                             Button("Choisir…") {
                                 selectCustomSoundFile()
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
+                        } label: {
+                            if appState.customSoundPath.isEmpty {
+                                Text("Aucun fichier sélectionné")
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                Text(URL(fileURLWithPath: appState.customSoundPath).lastPathComponent)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
                         }
                     }
 
-                    HStack {
-                        Text("Volume :")
-                        Slider(value: Binding(
-                            get: { Double(appState.alertVolume) },
-                            set: { appState.alertVolume = Float($0) }
-                        ), in: 0.0...1.0, step: 0.05)
-                        Text("\(Int(appState.alertVolume * 100))%")
-                            .monospacedDigit()
-                            .frame(width: 40, alignment: .trailing)
+                    LabeledContent("Volume") {
+                        HStack {
+                            Slider(value: Binding(
+                                get: { Double(appState.alertVolume) },
+                                set: { appState.alertVolume = Float($0) }
+                            ), in: 0.0...1.0, step: 0.05)
+                            Text("\(Int(appState.alertVolume * 100)) %")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .frame(width: 44, alignment: .trailing)
+                        }
                     }
 
-                    if appState.alertSoundName.isEmpty {
-                        Text("Le volume ne s'applique pas au bip système. Choisissez un son pour régler le volume.")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
+                    LabeledContent("Aperçu du son") {
+                        Button {
+                            appState.playAlertSound()
+                        } label: {
+                            Label("Écouter", systemImage: "play.fill")
+                        }
                     }
-
-                    Button("Aperçu") {
-                        appState.playAlertSound()
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                }
+            } header: {
+                Text("Son")
+            } footer: {
+                if appState.alertSoundEnabled && appState.alertSoundName.isEmpty {
+                    Text("Le volume ne s'applique pas au bip système. Choisissez un son pour régler le volume.")
                 }
             }
 
             // Display
             Section("Affichage") {
-                Picker("Écrans :", selection: $appState.alertOnAllScreens) {
+                Picker("Écrans", selection: $appState.alertOnAllScreens) {
                     Text("Tous les écrans").tag(true)
                     Text("Écran principal uniquement").tag(false)
                 }
@@ -252,22 +247,20 @@ struct GeneralSettingsView: View {
                     get: { appState.launchAtLogin },
                     set: { appState.launchAtLogin = $0 }
                 ))
-
+            } footer: {
                 Text("L'application se lancera automatiquement à l'ouverture de session.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
             }
 
             // Test
             Section("Test") {
-                Button("Tester une alerte maintenant") {
-                    AlertScheduler.shared.showTestAlert()
+                LabeledContent("Alerte plein écran") {
+                    Button("Tester maintenant") {
+                        AlertScheduler.shared.showTestAlert()
+                    }
                 }
-                .buttonStyle(.bordered)
             }
         }
         .formStyle(.grouped)
-        .padding(20)
     }
 
     private func snoozeLabel(minutes: Int) -> String {
@@ -306,60 +299,93 @@ struct AppearanceSettingsView: View {
         Form {
             // Overlay
             Section("Fond de l'alerte") {
-                HStack {
-                    Text("Opacité :")
-                    Slider(value: $appState.overlayOpacity, in: 0.3...1.0, step: 0.05)
-                    Text("\(Int(appState.overlayOpacity * 100))%")
-                        .monospacedDigit()
-                        .frame(width: 40, alignment: .trailing)
+                LabeledContent("Opacité") {
+                    HStack {
+                        Slider(value: $appState.overlayOpacity, in: 0.3...1.0, step: 0.05)
+                        Text("\(Int(appState.overlayOpacity * 100)) %")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, alignment: .trailing)
+                    }
                 }
 
-                ColorPicker("Couleur de fond :", selection: overlayColorBinding, supportsOpacity: false)
+                ColorPicker("Couleur de fond", selection: overlayColorBinding, supportsOpacity: false)
             }
 
             // Accent color
             Section("Bouton Rejoindre") {
-                ColorPicker("Couleur du bouton :", selection: accentColorBinding, supportsOpacity: false)
+                ColorPicker("Couleur du bouton", selection: accentColorBinding, supportsOpacity: false)
+            }
+
+            // Button style (Liquid Glass needs macOS 26+)
+            if isLiquidGlassAvailable {
+                Section {
+                    Toggle("Style Liquid Glass", isOn: $appState.alertGlassStyle)
+                } header: {
+                    Text("Style de l'alerte")
+                } footer: {
+                    Text("Utilise l'effet verre de macOS pour l'alerte : fond flouté et boutons en verre. Désactivé : fond et boutons pleins.")
+                }
             }
 
             // Preview
             Section("Aperçu") {
                 ZStack {
-                    appState.overlayColor.opacity(appState.overlayOpacity)
+                    if appState.usesAlertGlassStyle {
+                        Rectangle().fill(.ultraThinMaterial)
+                        appState.overlayColor.opacity(appState.overlayOpacity * glassOverlayOpacityFactor)
+                    } else {
+                        appState.overlayColor.opacity(appState.overlayOpacity)
+                    }
 
                     VStack(spacing: 12) {
                         Text("Réunion d'exemple")
                             .font(.system(size: 20, weight: .bold, design: .rounded))
-                            .foregroundColor(.white)
+                            .foregroundStyle(.white)
 
                         Text("Dans 2 min 30 s")
-                            .font(.system(size: 14, design: .monospaced))
-                            .foregroundColor(.white.opacity(0.7))
+                            .font(.system(size: 14, weight: .medium, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.white.opacity(0.7))
 
                         HStack(spacing: 12) {
-                            previewButton(title: "5 min", color: .white.opacity(0.15))
-                            previewButton(title: "Rejoindre", color: appState.accentColor)
-                            previewButton(title: "Fermer", color: .white.opacity(0.15))
+                            previewButton(title: "5 min", prominent: false)
+                            previewButton(title: "Rejoindre", prominent: true)
+                            previewButton(title: "Fermer", prominent: false)
                         }
                     }
                     .padding(20)
                 }
                 .frame(height: 160)
-                .cornerRadius(12)
+                .adaptiveConcentricClip(minimumRadius: 12)
             }
         }
         .formStyle(.grouped)
-        .padding(20)
     }
 
-    private func previewButton(title: String, color: Color) -> some View {
-        Text(title)
-            .font(.system(size: 12, weight: .medium))
-            .foregroundColor(.white)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(color)
-            .cornerRadius(8)
+    @ViewBuilder
+    private func previewButton(title: String, prominent: Bool) -> some View {
+        if appState.usesAlertGlassStyle {
+            Button {} label: {
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.white)
+            }
+            .adaptiveGlassButtonStyle()
+            .tint(prominent ? appState.accentColor : nil)
+            .buttonBorderShape(.capsule)
+            .allowsHitTesting(false)
+        } else {
+            Text(title)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(
+                    prominent ? appState.accentColor : Color.white.opacity(0.15),
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                )
+        }
     }
 
     // MARK: - Color Bindings
@@ -404,8 +430,7 @@ struct CalendarSettingsView: View {
     var body: some View {
         Form {
             if calendarService.calendars.isEmpty {
-                Text("Aucun calendrier disponible")
-                    .foregroundColor(.secondary)
+                ContentUnavailableView("Aucun calendrier disponible", systemImage: "calendar.badge.exclamationmark")
             } else {
                 Section("Sélectionnez les calendriers à surveiller") {
                     ForEach(calendarService.calendars, id: \.calendarIdentifier) { calendar in
@@ -417,7 +442,7 @@ struct CalendarSettingsView: View {
                                 Text(calendar.title)
                                 Spacer()
                                 Text(calendar.source?.title ?? "")
-                                    .foregroundColor(.secondary)
+                                    .foregroundStyle(.secondary)
                                     .font(.caption)
                             }
                         }
@@ -425,30 +450,24 @@ struct CalendarSettingsView: View {
                 }
 
                 Section {
-                    Text("Les calendriers désactivés ne déclencheront pas d'alertes et n'apparaîtront pas dans la liste des événements.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-
                     HStack {
+                        Spacer()
                         Button("Tout activer") {
                             appState.excludedCalendarIDs.removeAll()
                             CalendarService.shared.refreshEvents()
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
 
                         Button("Tout désactiver") {
                             appState.excludedCalendarIDs = Set(calendarService.calendars.map(\.calendarIdentifier))
                             CalendarService.shared.refreshEvents()
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
                     }
+                } footer: {
+                    Text("Les calendriers désactivés ne déclencheront pas d'alertes et n'apparaîtront pas dans la liste des événements.")
                 }
             }
         }
         .formStyle(.grouped)
-        .padding(20)
     }
 
     private func calendarBinding(for calendar: EKCalendar) -> Binding<Bool> {

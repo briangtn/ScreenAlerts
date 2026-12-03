@@ -1,6 +1,13 @@
 import AppKit
 import SwiftUI
 
+/// Borderless panels can't become key by default, so their window stays
+/// "inactive": prominent buttons then lose their tint (rendered blank/white).
+/// Allowing key status gives the alert the active appearance.
+private final class AlertPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+}
+
 /// Manages full-screen overlay panels that block the user's screen.
 /// Uses NSPanel (a subclass of NSWindow) positioned at `.screenSaver` level
 /// to appear above everything including full-screen apps.
@@ -89,7 +96,7 @@ class FullScreenWindowManager {
     }
 
     private func createPanel(for screen: NSScreen, event: CalendarEvent) -> NSPanel {
-        let panel = NSPanel(
+        let panel = AlertPanel(
             contentRect: screen.frame,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
