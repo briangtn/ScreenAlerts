@@ -6,6 +6,7 @@ import Sparkle
 struct MenuBarView: View {
     @EnvironmentObject var appState: AppState
     @EnvironmentObject var calendarService: CalendarService
+    @Environment(\.openSettings) private var openSettings
     
     let updater: SPUUpdater
     @StateObject private var updaterViewModel: UpdaterViewModel
@@ -33,16 +34,15 @@ struct MenuBarView: View {
                     AlertScheduler.shared.showTestAlert()
                 } label: {
                     Image(systemName: "play.rectangle.fill")
-                        .font(.system(size: 14))
                 }
-                .buttonStyle(.bordered)
+                .adaptiveGlassButtonStyle()
                 .controlSize(.small)
                 .help("Simuler une alerte de test")
 
                 Button(appState.isPaused ? "Reprendre" : "Pause") {
                     appState.isPaused.toggle()
                 }
-                .buttonStyle(.bordered)
+                .adaptiveGlassButtonStyle(prominent: true)
                 .controlSize(.small)
                 .tint(appState.isPaused ? .green : .orange)
             }
@@ -58,8 +58,12 @@ struct MenuBarView: View {
 
             // Footer
             HStack {
-                SettingsLink {
-                    Text("Préférences...")
+                // Not a SettingsLink: in a menu-bar-only app the Settings window
+                // reopens behind other apps once closed. Activating the app first
+                // brings it to the front every time.
+                Button("Préférences…") {
+                    NSApp.activate(ignoringOtherApps: true)
+                    openSettings()
                 }
                 .buttonStyle(.borderless)
                 
@@ -76,7 +80,7 @@ struct MenuBarView: View {
                     NSApplication.shared.terminate(nil)
                 }
                 .buttonStyle(.borderless)
-                .foregroundColor(.red)
+                .foregroundStyle(.red)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
@@ -125,68 +129,42 @@ struct MenuBarView: View {
     }
 
     private var noAccessView: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "calendar.badge.exclamationmark")
-                .font(.system(size: 36))
-                .foregroundColor(.secondary)
-            Text("Accès au calendrier requis")
-                .font(.subheadline)
-                .fontWeight(.medium)
+        ContentUnavailableView {
+            Label("Accès au calendrier requis", systemImage: "calendar.badge.exclamationmark")
+        } description: {
             Text("Autorisez l'accès dans\nRéglages Système > Confidentialité > Calendriers")
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-
-            Button("Ouvrir Réglages Système") {
-                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") {
-                    NSWorkspace.shared.open(url)
-                }
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .padding(.top, 4)
+        } actions: {
+            openPrivacySettingsButton
         }
-        .padding(20)
-        .frame(maxWidth: .infinity)
     }
 
     private var writeOnlyAccessView: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "calendar.badge.exclamationmark")
-                .font(.system(size: 36))
-                .foregroundColor(.orange)
-            Text("Accès limité (écriture seule)")
-                .font(.subheadline)
-                .fontWeight(.medium)
-            Text("ScreenAlert a besoin de lire vos événements.\nDans Réglages Système > Confidentialité > Calendriers,\npassez ScreenAlert en « Accès complet ».")
-                .font(.caption)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-
-            Button("Ouvrir Réglages Système") {
-                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") {
-                    NSWorkspace.shared.open(url)
-                }
+        ContentUnavailableView {
+            Label {
+                Text("Accès limité (écriture seule)")
+            } icon: {
+                Image(systemName: "calendar.badge.exclamationmark")
+                    .foregroundStyle(.orange)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .padding(.top, 4)
+        } description: {
+            Text("ScreenAlert a besoin de lire vos événements.\nDans Réglages Système > Confidentialité > Calendriers,\npassez ScreenAlert en « Accès complet ».")
+        } actions: {
+            openPrivacySettingsButton
         }
-        .padding(20)
-        .frame(maxWidth: .infinity)
     }
 
     private var emptyView: some View {
-        VStack(spacing: 8) {
-            Image(systemName: "calendar")
-                .font(.system(size: 36))
-                .foregroundColor(.secondary)
-            Text("Aucun événement à venir")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
+        ContentUnavailableView("Aucun événement à venir", systemImage: "calendar")
+    }
+
+    private var openPrivacySettingsButton: some View {
+        Button("Ouvrir Réglages Système") {
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") {
+                NSWorkspace.shared.open(url)
+            }
         }
-        .padding(20)
-        .frame(maxWidth: .infinity)
+        .adaptiveGlassButtonStyle()
+        .controlSize(.small)
     }
 
     private var eventListView: some View {
@@ -197,7 +175,7 @@ struct MenuBarView: View {
                 })
             }
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 6)
     }
 }
 
@@ -212,9 +190,9 @@ struct EventRow: View {
     var body: some View {
         HStack(spacing: 10) {
             // Calendar color bar
-            RoundedRectangle(cornerRadius: 2)
+            Capsule()
                 .fill(Color(nsColor: event.calendarColor))
-                .frame(width: 4, height: 36)
+                .frame(width: 4, height: 32)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(event.title)
@@ -229,11 +207,11 @@ struct EventRow: View {
                     if event.videoLink != nil {
                         Image(systemName: "video.fill")
                             .font(.caption2)
-                            .foregroundColor(.green)
+                            .foregroundStyle(.green)
                     }
                 }
                 .font(.system(size: 11))
-                .foregroundColor(.secondary)
+                .foregroundStyle(.secondary)
             }
 
             Spacer()
@@ -245,7 +223,7 @@ struct EventRow: View {
                 } label: {
                     Image(systemName: "bell.badge")
                         .font(.system(size: 13))
-                        .foregroundColor(.accentColor)
+                        .foregroundStyle(.tint)
                 }
                 .buttonStyle(.plain)
                 .opacity(isHovered ? 1 : 0)
@@ -254,16 +232,20 @@ struct EventRow: View {
 
             if event.timeUntilStart > 0 {
                 Text(relativeTimeText)
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundColor(.orange)
+                    .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(.orange)
             } else {
                 Text("En cours")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.green)
+                    .foregroundStyle(.green)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 10)
         .padding(.vertical, 6)
+        // Rounded hover highlight, inset like native macOS menu items.
+        .adaptiveConcentricBackground(isHovered ? Color.primary.opacity(0.08) : .clear, minimumRadius: 8)
+        .padding(.horizontal, 6)
         .contentShape(Rectangle())
         .onHover { hovering in
             withAnimation(.easeInOut(duration: 0.15)) {

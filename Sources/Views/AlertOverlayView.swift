@@ -17,21 +17,29 @@ struct AlertOverlayView: View {
     var body: some View {
         ZStack {
             // Configurable background overlay
-            appState.overlayColor.opacity(appState.overlayOpacity)
-                .ignoresSafeArea()
+            if appState.usesAlertGlassStyle {
+                // Glass style: frosted blur of the desktop, tinted with the overlay color.
+                BehindWindowBlur()
+                    .ignoresSafeArea()
+                appState.overlayColor.opacity(appState.overlayOpacity * glassOverlayOpacityFactor)
+                    .ignoresSafeArea()
+            } else {
+                appState.overlayColor.opacity(appState.overlayOpacity)
+                    .ignoresSafeArea()
+            }
 
             VStack(spacing: 30) {
                 Spacer()
 
                 // Calendar color indicator
-                RoundedRectangle(cornerRadius: 4)
+                Capsule()
                     .fill(Color(nsColor: event.calendarColor))
                     .frame(width: 60, height: 8)
 
                 // Event title
                 Text(event.title)
                     .font(.system(size: 52, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
+                    .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 60)
                     .shadow(color: .black.opacity(0.3), radius: 10, y: 5)
@@ -40,11 +48,12 @@ struct AlertOverlayView: View {
                 VStack(spacing: 10) {
                     Text(event.startDate, style: .time)
                         .font(.system(size: 32, weight: .medium, design: .rounded))
-                        .foregroundColor(.white.opacity(0.9))
+                        .foregroundStyle(.white.opacity(0.9))
 
                     Text(countdownText)
-                        .font(.system(size: 24, weight: .regular, design: .monospaced))
-                        .foregroundColor(countdownColor)
+                        .font(.system(size: 24, weight: .medium, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(countdownColor)
                         .contentTransition(.numericText())
                         .animation(.default, value: countdownText)
                 }
@@ -56,7 +65,7 @@ struct AlertOverlayView: View {
                         .frame(width: 8, height: 8)
                     Text(event.calendarTitle)
                         .font(.system(size: 16))
-                        .foregroundColor(.white.opacity(0.5))
+                        .foregroundStyle(.white.opacity(0.5))
                 }
 
                 // Action buttons
@@ -66,7 +75,8 @@ struct AlertOverlayView: View {
                         AlertButton(
                             title: snoozeLabel(minutes: minutes),
                             systemImage: "clock.arrow.circlepath",
-                            style: .secondary
+                            style: .secondary,
+                            useGlass: appState.usesAlertGlassStyle
                         ) {
                             onSnooze(minutes)
                         }
@@ -78,7 +88,8 @@ struct AlertOverlayView: View {
                             title: "Rejoindre \(videoLink.service.rawValue)",
                             systemImage: "video.fill",
                             style: .primary,
-                            accentColor: appState.accentColor
+                            accentColor: appState.accentColor,
+                            useGlass: appState.usesAlertGlassStyle
                         ) {
                             onJoin(videoLink.url)
                         }
@@ -88,7 +99,8 @@ struct AlertOverlayView: View {
                     AlertButton(
                         title: "Fermer",
                         systemImage: "xmark",
-                        style: .secondary
+                        style: .secondary,
+                        useGlass: appState.usesAlertGlassStyle
                     ) {
                         onDismiss()
                     }
@@ -98,13 +110,11 @@ struct AlertOverlayView: View {
                 HStack(spacing: 16) {
                     if event.videoLink != nil {
                         Text("⏎ Rejoindre")
-                            .font(.system(size: 13, weight: .medium, design: .rounded))
-                            .foregroundColor(.white.opacity(0.35))
                     }
                     Text("esc Fermer")
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
-                        .foregroundColor(.white.opacity(0.35))
                 }
+                .font(.system(size: 13, weight: .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(0.35))
 
                 Spacer()
             }
@@ -120,6 +130,9 @@ struct AlertOverlayView: View {
         }
         .opacity(appeared ? 1 : 0)
         .scaleEffect(appeared ? 1 : 0.92)
+        // Only one panel can be key when the alert spans several screens:
+        // force the active appearance so tinted buttons keep their color everywhere.
+        .environment(\.controlActiveState, .key)
     }
 
     // MARK: - Helpers
@@ -160,6 +173,24 @@ struct AlertOverlayView: View {
     }
 }
 
+// MARK: - Glass Background
+
+/// With the glass style the color layer is lighter so the blurred desktop shows through.
+let glassOverlayOpacityFactor = 0.6
+
+/// Blurs whatever is behind the (transparent) alert window.
+private struct BehindWindowBlur: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.blendingMode = .behindWindow
+        view.material = .fullScreenUI
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+}
+
 // MARK: - Alert Button Component
 
 private enum AlertButtonStyle {
@@ -172,19 +203,47 @@ private struct AlertButton: View {
     let systemImage: String
     let style: AlertButtonStyle
     var accentColor: Color = .green
+    var useGlass: Bool = false
     let action: () -> Void
 
     @State private var isHovered = false
 
     var body: some View {
+        if useGlass {
+            glassButton
+        } else {
+            solidButton
+        }
+    }
+
+    private var label: some View {
+        Label(title, systemImage: systemImage)
+            .font(.system(size: 18, weight: style == .primary ? .bold : .medium))
+            .foregroundStyle(.white)
+    }
+
+    /// Liquid Glass button (opt-in, macOS 26+). All buttons share the same glass
+    /// capsule; the primary action is tinted with the accent color.
+    /// (`.glassProminent` ignores the capsule shape and extra-large size here.)
+    private var glassButton: some View {
         Button(action: action) {
-            Label(title, systemImage: systemImage)
-                .font(.system(size: 18, weight: style == .primary ? .bold : .medium))
-                .foregroundColor(.white)
+            label
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+        }
+        .adaptiveGlassButtonStyle()
+        .tint(style == .primary ? accentColor : nil)
+        .controlSize(.extraLarge)
+        .buttonBorderShape(.capsule)
+    }
+
+    /// Default solid button.
+    private var solidButton: some View {
+        Button(action: action) {
+            label
                 .padding(.horizontal, 32)
                 .padding(.vertical, 16)
-                .background(background)
-                .cornerRadius(14)
+                .background(background, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .scaleEffect(isHovered ? 1.05 : 1.0)
         }
         .buttonStyle(.plain)
@@ -195,8 +254,7 @@ private struct AlertButton: View {
         }
     }
 
-    @ViewBuilder
-    private var background: some View {
+    private var background: Color {
         switch style {
         case .primary:
             accentColor

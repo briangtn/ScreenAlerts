@@ -57,6 +57,14 @@ class AppState: ObservableObject {
     @Published var accentColorGreen: Double = 0.8
     @Published var accentColorBlue: Double = 0.0
 
+    /// Use Liquid Glass buttons on the full-screen alert (macOS 26+, opt-in).
+    @Published var alertGlassStyle: Bool = false
+
+    /// Whether the alert should actually render Liquid Glass buttons on this system.
+    var usesAlertGlassStyle: Bool {
+        alertGlassStyle && isLiquidGlassAvailable
+    }
+
     // MARK: - Calendars
 
     /// Calendar identifiers that are excluded from alerts.
@@ -160,6 +168,7 @@ class AppState: ObservableObject {
         self.includeAllDayEvents = defaults.bool(forKey: "includeAllDayEvents")
 
         // Appearance
+        self.alertGlassStyle = defaults.bool(forKey: "alertGlassStyle")
         if defaults.object(forKey: "overlayOpacity") != nil {
             self.overlayOpacity = defaults.double(forKey: "overlayOpacity")
         }
@@ -226,6 +235,9 @@ class AppState: ObservableObject {
             .store(in: &cancellables)
         $overlayOpacity.dropFirst()
             .sink { defaults.set($0, forKey: "overlayOpacity") }
+            .store(in: &cancellables)
+        $alertGlassStyle.dropFirst()
+            .sink { defaults.set($0, forKey: "alertGlassStyle") }
             .store(in: &cancellables)
         $overlayColorRed.dropFirst()
             .sink { defaults.set($0, forKey: "overlayColorRed") }
