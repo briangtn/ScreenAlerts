@@ -27,6 +27,7 @@ A calendar notification is a small banner in a corner, easy to miss when you are
 ## Install
 
 ```bash
+brew trust --cask briangtn/tap/screenalert
 brew tap briangtn/tap
 brew install --cask screenalert
 ```
